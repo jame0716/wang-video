@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>视频播放</title>
+  <style>
+    /* ===== 全局样式 ===== */
+    /* 重置浏览器默认边距，使用 border-box 盒模型 */
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    /* 页面整体：深灰色背景，Flexbox 居中布局 */
+    body {
+      background: #1a1a2e;           /* 深蓝灰色背景 */
+      min-height: 100vh;             /* 至少占满整个视口高度 */
+      display: flex;                 /* Flexbox 布局 */
+      flex-direction: column;        /* 垂直排列子元素 */
+      align-items: center;           /* 水平居中 */
+      justify-content: center;       /* 垂直居中 */
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: #ffffff;
+    }
+
+    /* ===== 标题区域 ===== */
+    .page-title {
+      text-align: center;
+      margin-bottom: 30px;           /* 标题与视频之间的间距 */
+    }
+
+    .page-title h1 {
+      font-size: 24px;
+      font-weight: 600;
+      letter-spacing: 2px;           /* 字间距，增加高级感 */
+      color: #e0e0e0;
+    }
+
+    /* ===== 视频容器 ===== */
+    /* 圆角卡片式容器，带阴影 */
+    .video-wrapper {
+      position: relative;            /* 为播放按钮的绝对定位提供参考 */
+      width: 90vw;                   /* 宽度为视口 90%，响应式 */
+      max-width: 800px;              /* 最大宽度限制，大屏不会太宽 */
+      border-radius: 12px;           /* 圆角 */
+      overflow: hidden;              /* 隐藏超出圆角的部分 */
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);  /* 深色阴影增加立体感 */
+      background: #000;              /* 视频加载前的黑色背景 */
+    }
+
+    /* 视频元素本身 */
+    .video-wrapper video {
+      width: 100%;                   /* 宽度填满容器 */
+      display: block;                /* 消除图片下方的间隙 */
+    }
+
+    /* ===== 播放按钮（覆盖在视频上方） ===== */
+    /* 默认显示，播放后隐藏 */
+    .play-overlay {
+      position: absolute;            /* 绝对定位，覆盖在视频上方 */
+      top: 0; left: 0; right: 0; bottom: 0;  /* 四个方向都贴边 = 填满容器 */
+      display: flex;                 /* Flexbox 居中播放图标 */
+      align-items: center;
+      justify-content: center;
+      background: rgba(0, 0, 0, 0.3);  /* 半透明黑色遮罩 */
+      cursor: pointer;               /* 鼠标悬停时显示手型 */
+      transition: background 0.3s;   /* 背景色过渡动画 */
+    }
+
+    .play-overlay:hover {
+      background: rgba(0, 0, 0, 0.5);  /* 悬停时遮罩加深 */
+    }
+
+    /* 播放图标圆形按钮 */
+    .play-icon {
+      width: 80px;
+      height: 80px;
+      background: rgba(255, 255, 255, 0.9);  /* 白色半透明圆 */
+      border-radius: 50%;           /* 正圆 */
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.2s;   /* 缩放动画 */
+    }
+
+    .play-overlay:hover .play-icon {
+      transform: scale(1.1);        /* 悬停时放大 10% */
+    }
+
+    /* 三角形播放图标（用 CSS border 画三角形） */
+    .play-icon::after {
+      content: "";                   /* 伪元素必须有 content */
+      display: block;
+      width: 0;
+      height: 0;
+      border-style: solid;
+      border-width: 16px 0 16px 28px;          /* 上右下左：形成向右的三角 */
+      border-color: transparent transparent transparent #1a1a2e;  /* 左边有色 = 向右三角 */
+      margin-left: 4px;              /* 微调让三角视觉居中 */
+    }
+
+    /* 隐藏播放遮罩（通过 JS 添加 .playing 类） */
+    .video-wrapper.playing .play-overlay {
+      display: none;
+    }
+
+    /* ===== 底部版权 ===== */
+    .footer {
+      margin-top: 30px;
+      text-align: center;
+      color: #666;
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 标题 -->
+  <div class="page-title">
+    <h1>视频播放</h1>
+  </div>
+
+  <!-- 视频播放器容器 -->
+  <div class="video-wrapper" id="videoWrapper">
+    <!-- 播放按钮遮罩层 -->
+    <div class="play-overlay" id="playOverlay">
+      <div class="play-icon"></div>
+    </div>
+
+    <!-- 视频元素 -->
+    <!-- controls：显示浏览器原生播放控件（进度条、音量等） -->
+    <!-- preload="metadata"：只预加载视频元数据（时长、尺寸），不预加载整个视频 -->
+    <!-- playsinline：iOS 上内联播放，不自动全屏 -->
+    <video id="videoPlayer" controls preload="metadata" playsinline>
+      <source src="vedio-compressed.MP4" type="video/mp4" />
+      您的浏览器不支持视频播放。
+    </video>
+  </div>
+
+  <!-- 底部版权信息 -->
+  <div class="footer">
+    <p>© 2026 视频播放页面</p>
+  </div>
+
+  <script>
+    // ===== 获取 DOM 元素 =====
+    const videoWrapper = document.getElementById('videoWrapper');  // 视频容器
+    const playOverlay  = document.getElementById('playOverlay');   // 播放按钮遮罩
+    const videoPlayer  = document.getElementById('videoPlayer');   // 视频元素
+
+    // ===== 点击播放功能 =====
+    // 用户点击遮罩层时，开始播放视频
+    playOverlay.addEventListener('click', function () {
+      videoPlayer.play();            // 调用浏览器原生 play() 方法
+      videoWrapper.classList.add('playing');  // 添加 .playing 类，隐藏遮罩
+    });
+
+    // ===== 点击视频暂停/继续 =====
+    // 点击视频本身可以暂停，再点击继续
+    videoPlayer.addEventListener('click', function () {
+      if (videoPlayer.paused) {
+        videoPlayer.play();
+      } else {
+        videoPlayer.pause();
+      }
+    });
+
+    // ===== 视频结束时重新显示播放按钮 =====
+    videoPlayer.addEventListener('ended', function () {
+      videoWrapper.classList.remove('playing');  // 移除 .playing 类，显示遮罩
+    });
+  </script>
+</body>
+</html>
